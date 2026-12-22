@@ -345,6 +345,61 @@ def login(req: LoginReq, db: sqlite3.Connection = Depends(get_db)):
         raise HTTPException(status_code=401, detail="Invalid email or password.")
     return {"access_token": create_token(s["id"]), "token_type": "bearer", "name": s["name"], "points_balance": s["points_balance"]}
 
+@app.get("/api/v1/students/me")
+def get_my_profile(
+    s: sqlite3.Row = Depends(current_student)
+):
+    return {
+        "student_id": s["id"],
+        "name": s["name"],
+        "email": s["email"],
+        "campus": s["campus"],
+        "monthly_budget_inr": p2i(s["monthly_budget_paise"]),
+        "points_balance": s["points_balance"]
+    }
+
+
+@app.get("/api/v1/students/me/orders")
+def get_my_orders(
+    s: sqlite3.Row = Depends(current_student),
+    db: sqlite3.Connection = Depends(get_db)
+):
+    current_month = datetime.now(timezone.utc).strftime("%Y-%m")
+
+    orders = db.execute(
+        """
+        SELECT id, restaurant_name, total_paise, ordered_at
+        FROM orders
+        WHERE student_id = ?
+        ORDER BY ordered_at DESC
+        """,
+        (s["id"],)
+    ).fetchall()
+
+    monthly_orders = [
+        order for order in orders
+        if order["ordered_at"].startswith(current_month)
+    ]
+
+    monthly_spent = sum(
+        order["total_paise"] for order in monthly_orders
+    )
+
+    return {
+        "monthly_spent_inr": p2i(monthly_spent),
+        "monthly_order_count": len(monthly_orders),
+        "total_orders": len(orders),
+        "orders": [
+            {
+                "order_id": order["id"],
+                "restaurant_name": order["restaurant_name"],
+                "total_inr": p2i(order["total_paise"]),
+                "ordered_at": order["ordered_at"]
+            }
+            for order in orders
+        ]
+    }
+
 
 @app.post("/api/v1/students/me/consents", status_code=201)
 def record_consent(req: ConsentReq, s: sqlite3.Row = Depends(current_student), db: sqlite3.Connection = Depends(get_db)):
