@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Swiggy Campus Copilot</title>
+<meta name="claude:search" content="Clickable mobile prototype of a student food-ordering assistant for a college campus. Walk through five screens: a month-end credit offer, group ordering with a budget cap per person (Split Bite) and cheaper swaps (Smart Bill), canteen pre-order between classes, exam-rush delivery, and repayment. Runs on demo data. Looks like a phone app with an orange accent.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: a phone-sized app shell centred on the page. Header, guide strip, scrolling screen, bottom tabs. */
+:root {
+  --bg: #ECECE8;
+  --surface: #FFFFFF;
+  --surface2: #F5F5F2;
+  --ink: #1B1B1F;
+  --muted: #5E5E67;
+  --line: #E1E1DB;
+  --accent: #FC8019;
+  --on-accent: #1B1B1F;
+  --accent-ink: #B4510A;
+  --accent-soft: #FFE8D4;
+  --good: #1B7A47;
+  --good-soft: #DDF2E4;
+  --bad: #B3261E;
+  --bad-soft: #FBE3E0;
+  --shadow: 0 1px 2px rgba(20,20,20,.06), 0 12px 40px rgba(20,20,20,.12);
+  --font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  --font-display: 'Space Grotesk', 'DM Sans', system-ui, Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0C0C0E; --surface: #1B1B1F; --surface2: #25252A; --ink: #F3F3F4; --muted: #A9A9B2; --line: #33333A;
+    --accent-ink: #FF9A47; --accent-soft: #3A2515; --good: #54D18A; --good-soft: #14301F; --bad: #FF8A80; --bad-soft: #3A1816;
+    --shadow: 0 1px 2px rgba(0,0,0,.5), 0 12px 40px rgba(0,0,0,.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0C0C0E; --surface: #1B1B1F; --surface2: #25252A; --ink: #F3F3F4; --muted: #A9A9B2; --line: #33333A;
+  --accent-ink: #FF9A47; --accent-soft: #3A2515; --good: #54D18A; --good-soft: #14301F; --bad: #FF8A80; --bad-soft: #3A1816;
+  --shadow: 0 1px 2px rgba(0,0,0,.5), 0 12px 40px rgba(0,0,0,.5);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.4;
+  display: flex; justify-content: center; align-items: center;
+  padding-block: 12px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+h1, h2, h3, p { margin: 0; }
+.num { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+
+.phone {
+  width: 100%; max-width: 420px; height: min(880px, 100%); min-height: 0;
+  display: flex; flex-direction: column; background: var(--surface2);
+  border: 1px solid var(--line); border-radius: 28px; box-shadow: var(--shadow); overflow: hidden;
+}
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 10px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.logo { width: 34px; height: 34px; border-radius: 10px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; flex: none; }
+.brand b { display: block; font-family: var(--font-display); font-size: 17px; line-height: 1.1; }
+.brand span { font-size: 13px; color: var(--muted); }
+.ghost { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 6px 12px; font-size: 13px; color: var(--muted); }
+
+.guide { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--accent-soft); border-bottom: 1px solid var(--line); }
+.guide .dots { display: flex; gap: 5px; flex: none; }
+.guide .dots i { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--accent-ink) 30%, transparent); }
+.guide .dots i.on { background: var(--accent-ink); }
+.guide p { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.25; }
+.guide p b { display: block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); }
+.guide button { border: 0; background: var(--ink); color: var(--surface); border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 700; flex: none; }
+.guide .prev { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+
+main { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.nav { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--surface); border-top: 1px solid var(--line); padding: 6px 4px 8px; }
+.nav button { border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px; font-size: 12px; color: var(--muted); border-radius: 12px; }
+.nav button[aria-current="page"] { color: var(--accent-ink); font-weight: 700; }
+.nav button[aria-current="page"] svg { stroke: var(--accent-ink); }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.card.focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.eyebrow { font-size: 12px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+h1 { font-family: var(--font-display); font-size: 24px; line-height: 1.15; text-wrap: balance; }
+h2 { font-family: var(--font-display); font-size: 18px; line-height: 1.2; }
+h3 { font-size: 15px; }
+.muted { color: var(--muted); font-size: 14px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.row > * { min-width: 0; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat { background: var(--surface2); border-radius: 12px; padding: 10px; }
+.stat b { display: block; font-family: var(--font-display); font-size: 18px; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 12.5px; color: var(--muted); }
+
+.btn { border: 0; background: var(--accent); color: var(--on-accent); font-weight: 700; border-radius: 14px; padding: 13px 16px; font-size: 15px; width: 100%; }
+.btn.alt { background: var(--surface2); border: 1px solid var(--line); color: var(--ink); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 7px 13px; font-size: 14px; }
+.chip.ok { border-color: var(--good); }
+.chip.over { border-color: var(--bad); background: var(--bad-soft); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.chip.over[aria-pressed="true"] { border-color: var(--bad); box-shadow: 0 0 0 2px var(--bad); }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tile { border: 1px solid var(--line); background: var(--surface); border-radius: 16px; padding: 14px; text-align: left; display: flex; flex-direction: column; gap: 8px; }
+.tile svg { stroke: var(--accent-ink); }
+.tile b { font-size: 15px; }
+.tile span { font-size: 13px; color: var(--muted); line-height: 1.3; }
+
+.bar { height: 8px; border-radius: 99px; background: var(--surface2); overflow: hidden; border: 1px solid var(--line); }
+.bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.bar.over i { background: var(--bad); }
+.bar.good i { background: var(--good); }
+.pill { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: var(--surface2); color: var(--muted); white-space: nowrap; }
+.pill.good { background: var(--good-soft); color: var(--good); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.accent { background: var(--accent-soft); color: var(--accent-ink); }
+
+.item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.item:first-child { border-top: 0; padding-top: 0; }
+.item .nm { min-width: 0; }
+.item .nm b { display: block; font-size: 15px; font-weight: 500; }
+.item .nm span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.qty { display: flex; align-items: center; gap: 8px; flex: none; }
+.qty button { width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface2); display: grid; place-items: center; padding: 0; }
+.qty output { min-width: 18px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 700; }
+.tip { display: flex; gap: 10px; align-items: flex-start; background: var(--accent-soft); border-radius: 14px; padding: 12px; font-size: 14px; }
+.tip svg { flex: none; stroke: var(--accent-ink); margin-top: 1px; }
+.tip.good { background: var(--good-soft); }
+.tip.good svg { stroke: var(--good); }
+.tip.bad { background: var(--bad-soft); }
+.tip.bad svg { stroke: var(--bad); }
+.tip .swap { margin-top: 8px; border: 0; background: var(--ink); color: var(--surface); border-radius: 10px; padding: 6px 12px; font-size: 13px; font-weight: 700; }
+.pay label { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 14.5px; }
+.pay label.on { border-color: var(--accent); background: var(--accent-soft); }
+.pay label.off { opacity: .5; }
+.pay { display: flex; flex-direction: column; gap: 8px; }
+.steps { display: flex; flex-direction: column; gap: 0; }
+.steps div { display: flex; gap: 10px; align-items: center; padding: 6px 0; color: var(--muted); font-size: 14.5px; }
+.steps div i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); flex: none; }
+.steps div.done { color: var(--ink); }
+.steps div.done i { background: var(--good); border-color: var(--good); }
+.code { font-family: var(--font-display); font-size: 30px; letter-spacing: .08em; }
+.toast { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); background: var(--ink); color: var(--surface); padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: 88%; text-align: center; box-shadow: var(--shadow); }
+.wrap { position: relative; display: contents; }
+.foot { font-size: 12.5px; color: var(--muted); text-align: center; padding: 4px 8px 8px; }
+@media (max-width: 480px) { .phone { border-radius: 22px; } }
+@media (prefers-reduced-motion: no-preference) { .bar i { transition: width .3s; } }
+</style>
+<style>html{color-scheme:light}body{margin:0}</style>
+</head>
+<body>
+
+<div class="phone" id="phone" role="application" aria-label="Swiggy Campus Copilot prototype"></div>
+
+<script>
+/* All data below is demo data. The `swiggy` object is the one place to swap in real Swiggy MCP calls. */
+const swiggy = {
+  restaurant: { name: 'Spice Route Kitchen', note: 'Outside the campus gate, 0.6 km (demo)' },
+  menu: [
+    { id: 'pr', name: 'Paneer Tikka Roll', price: 189, swap: 'vr' },
+    { id: 'vr', name: 'Veg Kathi Roll', price: 129 },
+    { id: 'bb', name: 'Butter Chicken Bowl', price: 249, swap: 'dc' },
+    { id: 'dc', name: 'Dal Chawal Bowl', price: 139 },
+    { id: 'bg', name: 'Cheese Burst Pizza, 7 in', price: 229, swap: 'mp' },
+    { id: 'mp', name: 'Margherita Pizza, 7 in', price: 159 },
+    { id: 'fr', name: 'Peri-Peri Fries', price: 99 },
+    { id: 'cc', name: 'Cold Coffee', price: 119, swap: 'ls' },
+    { id: 'ls', name: 'Lemon Soda', price: 59 }
+  ],
+  canteen: [
+    { id: 'pf', name: 'Veg Puff', price: 25 }, { id: 'sm', name: 'Samosa, 2 pcs', price: 30 },
+    { id: 'ms', name: 'Veg Sandwich', price: 60 }, { id: 'mg', name: 'Maggi', price: 55 },
+    { id: 'ch', name: 'Masala Chai', price: 15 }, { id: 'cf', name: 'Cold Coffee', price: 70 }
+  ],
+  rush: [
+    { id: 'pa', name: 'Admit card printout', price: 10, sub: 'Black and white, per page' },
+    { id: 'st', name: 'Exam stationery pack', price: 49, sub: 'Pens, pencil, eraser, sharpener' },
+    { id: 'fa', name: 'First-aid kit', price: 149, sub: 'Bandages, antiseptic, pain-relief gel' },
+    { id: 'bt', name: 'Calculator batteries', price: 35, sub: 'Pack of 2' }
+  ],
+  slots: ['11:50 to 12:10, short break', '13:00 to 14:00, lunch', '15:40 to 15:55, short break'],
+  points: ['Academic Block 1, front desk', 'Academic Block 2, front desk', 'Library entrance'],
+  rushPoints: ['Hostel gate', 'Academic Block 1, front', 'Academic Block 2, front']
+};
+const FRIENDS = [{ id: 'riya', name: 'Riya' }, { id: 'aman', name: 'Aman' }, { id: 'kavya', name: 'Kavya' }, { id: 'dev', name: 'Dev' }];
+const TIERS = [300, 600, 1000];
+
+const fmt = n => '\u20B9' + Math.round(n).toLocaleString('en-IN');
+const find = (list, id) => list.find(x => x.id === id);
+const sumCart = (cart, list) => Object.entries(cart).reduce((s, [id, q]) => s + q * find(list, id).price, 0);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const ICON = {
+  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
+  credit: '<rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M6.5 15h4"/>',
+  users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5"/><path d="M16 5.2a3.2 3.2 0 010 5.6M18 14.8c1.7.8 2.7 2.4 3 5.2"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',
+  tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/>',
+  bag: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 016 0v2"/>'
+};
+const ic = (n, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
+
+let state;
+function fresh() {
+  return {
+    tab: 'home', step: 1, wallet: 180, pay: 'wallet', toast: '',
+    credit: { accepted: false, limit: 600, used: 0, repaid: false, points: 0 },
+    split: { budget: 800, active: 'riya', useCredit: false, order: null,
+      carts: { riya: { pr: 1 }, aman: { bg: 1 }, kavya: { dc: 1 }, dev: { fr: 1 } } },
+    pre: { cart: { pf: 1, ch: 1 }, slot: 0, point: 0, order: null },
+    rush: { cart: {}, point: 0, order: null },
+    bulk: { size: 15, head: 150 }
+  };
+}
+state = fresh();
+
+const avail = () => state.credit.accepted ? state.credit.limit - state.credit.used : 0;
+const canPay = (m, t) => m === 'wallet' ? state.wallet >= t : avail() >= t;
+function charge(m, t) { if (m === 'wallet') state.wallet -= t; else state.credit.used += t; }
+function toast(msg) { state.toast = msg; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { state.toast = ''; render(); }, 2600); }
+
+const payBlock = total => {
+  const opts = [['wallet', 'Swiggy Money', fmt(state.wallet)], ['credit', 'Campus Credit', state.credit.accepted ? fmt(avail()) + ' available' : 'Not unlocked']];
+  return `<div class="pay" role="radiogroup" aria-label="Pay with">${opts.map(([m, n, v]) => {
+    const ok = canPay(m, total), on = state.pay === m;
+    return `<label class="${on ? 'on' : ''} ${ok ? '' : 'off'}"><input type="radio" name="pay" data-a="pay" data-m="${m}" ${on ? 'checked' : ''}> <span style="flex:1">${n}</span><span class="muted num">${v}</span></label>`;
+  }).join('')}${canPay(state.pay, total) ? '' : `<p class="muted">${state.pay === 'credit' && !state.credit.accepted ? 'Unlock your credit on the Credit tab.' : 'Not enough balance for this order. Try the other option.'}</p>`}</div>`;
+};
+const qtyRow = (it, q, pre, sub) => `<div class="item"><div class="nm"><b>${esc(it.name)}</b><span>${fmt(it.price)}${sub ? ' &middot; ' + esc(sub) : ''}</span></div><div class="qty"><button data-a="${pre}-q" data-id="${it.id}" data-d="-1" aria-label="Remove one ${esc(it.name)}" ${q ? '' : 'disabled'}>${ic('minus', 16)}</button><output>${q || 0}</output><button data-a="${pre}-q" data-id="${it.id}" data-d="1" aria-label="Add one ${esc(it.name)}">${ic('plus', 16)}</button></div></div>`;
+const tracker = (stages, at) => `<div class="steps">${stages.map((s, i) => `<div class="${i <= at ? 'done' : ''}"><i></i>${s}</div>`).join('')}</div>`;
+
+/* ---------- screens ---------- */
+function home() {
+  const c = state.credit, b = state.bulk, total = b.size * b.head;
+  return `
+  <div class="card"><div class="row"><div><p class="eyebrow">Week 4 &middot; 9 days to month-end</p><h1>Hi Riya, you have ${fmt(state.wallet)} left for food</h1></div></div>
+    <div class="stats"><div class="stat"><b>${fmt(1850)}</b><span>Spent so far</span></div><div class="stat"><b>14</b><span>Orders this month</span></div><div class="stat"><b>${fmt(state.wallet)}</b><span>Swiggy Money</span></div></div>
+  </div>
+  <div class="card focus"><div class="row"><span class="pill accent">${ic('spark', 14)} Copilot</span></div>
+    ${c.accepted ? `<h2>Campus Credit: ${fmt(avail())} available</h2><p class="muted">Use it at checkout. Repay on 1 Jan.</p>` : `<h2>You have a ${fmt(600)} month-end credit waiting</h2><p class="muted">Based on how you ordered this month. Repay on the 1st.</p>`}
+    <button class="btn" data-a="go" data-t="credit">${c.accepted ? 'View credit' : 'See my credit'}</button></div>
+  <div class="tiles">
+    <button class="tile" data-a="go" data-t="split">${ic('users', 24)}<b>Split Bite</b><span>Group order with a cap for each person</span></button>
+    <button class="tile" data-a="go" data-t="pre">${ic('clock', 24)}<b>Canteen pre-order</b><span>Order in class, pick up at your block</span></button>
+    <button class="tile" data-a="go" data-t="rush">${ic('bolt', 24)}<b>Exam Rush</b><span>Printouts and first aid in 15 to 30 min</span></button>
+    <button class="tile" data-a="deals">${ic('tag', 24)}<b>Campus deals</b><span>Student offers near VIT Bhopal</span></button>
+  </div>
+  <div class="card"><div class="row"><h2>Swiggy for Campus</h2><span class="pill">Demo offers</span></div>
+    <div class="item"><div class="nm"><b>Student discount on canteen orders</b><span>Show your college ID at pickup</span></div></div>
+    <div class="item"><div class="nm"><b>Nearby: Spice Route Kitchen</b><span>0.6 km &middot; ready in about 20 min</span></div></div>
+    <h3>Bulk order for an event</h3>
+    <div class="chips" role="group" aria-label="Group size">${[5, 10, 15, 50].map(n => `<button class="chip" data-a="bulk-size" data-n="${n}" aria-pressed="${b.size === n}">${n} people</button>`).join('')}</div>
+    <div class="row"><span class="muted">Budget per person</span><div class="qty"><button data-a="bulk-head" data-d="-25" aria-label="Lower budget">${ic('minus', 16)}</button><output class="num">${fmt(b.head)}</output><button data-a="bulk-head" data-d="25" aria-label="Raise budget">${ic('plus', 16)}</button></div></div>
+    <div class="row"><span>Event total</span><b class="num">${fmt(total)}</b></div>
+    <div class="row"><span class="muted">With a 10% student bulk rate (demo)</span><b class="num">${fmt(total * .9)}</b></div>
+    <button class="btn alt" data-a="bulk-go">Start bulk order</button></div>`;
+}
+
+function creditScreen() {
+  const c = state.credit, usedPct = c.limit ? (c.used / c.limit) * 100 : 0;
+  const ladder = `<div class="card"><h2>Credit tiers</h2>${TIERS.map(t => {
+    const open = c.limit >= t, cur = c.limit === t;
+    return `<div class="row"><span class="num" style="font-size:18px">${fmt(t)}</span><span class="pill ${open ? 'good' : ''}">${cur && c.accepted ? 'Your limit' : open ? 'Unlocked' : 'After 1 on-time repayment'}</span></div>`;
+  }).join('')}</div>`;
+  if (!c.accepted) return `
+    <div><p class="eyebrow">Month-End Student Credit</p><h1>Never go hungry in the last week</h1></div>
+    <div class="card focus"><p class="muted">Your limit</p><p class="num" style="font-size:44px;font-weight:700;line-height:1">${fmt(600)}</p>
+      <div class="tip">${ic('spark')}<span>Copilot looked at how often you order and how steady your spending is, then picked a safe starting limit.</span></div>
+      ${[['Order frequency', 'Strong, 14 orders', 85, 'good'], ['Spend pattern', 'Steady through the month', 70, 'good'], ['Repayment history', 'None yet, first cycle', 25, '']].map(([a, b, p, k]) => `<div><div class="row"><b style="font-weight:500">${a}</b><span class="muted">${b}</span></div><div class="bar ${k}" style="margin-top:6px"><i style="width:${p}%"></i></div></div>`).join('')}
+      <p class="muted">Demo terms. Final terms are set with a regulated lending partner. Repay on 1 Jan, and earn reward points for paying on time.</p>
+      <button class="btn" data-a="accept">Accept ${fmt(600)} credit</button></div>${ladder}`;
+  const repayFocus = state.step === 5;
+  return `
+    <div><p class="eyebrow">Month-End Student Credit</p><h1>${fmt(avail())} available to spend</h1></div>
+    <div class="card"><div class="row"><span class="muted">Used ${fmt(c.used)} of ${fmt(c.limit)}</span><span class="pill good">${c.repaid ? 'Repaid on time' : 'Active'}</span></div>
+      <div class="bar"><i style="width:${usedPct}%"></i></div>
+      <div class="row"><span class="muted">Reward points</span><b class="num">${c.points}</b></div></div>
+    <div class="card ${repayFocus ? 'focus' : ''}"><h2>Repay on the 1st</h2>
+      <p class="muted">${c.used ? `You owe ${fmt(c.used)}. Due 1 Jan 2027.` : c.repaid ? 'All clear. Your next limit is ready.' : 'Nothing to repay yet. Spend some credit in Split Bite or Pre-order first.'}</p>
+      ${c.repaid && !c.used ? `<div class="tip good">${ic('check')}<span>Paid on time. You earned 40 reward points and unlocked a ${fmt(1000)} limit.</span></div>` : ''}
+      <button class="btn" data-a="repay" ${c.used ? '' : 'disabled'}>Repay ${fmt(c.used)} (simulate 1 Jan)</button></div>${ladder}`;
+}
+
+function personStats(p) {
+  const s = state.split, cap = Math.floor(s.budget / FRIENDS.length), sub = sumCart(s.carts[p], swiggy.menu);
+  return { cap, sub, over: sub > cap };
+}
+function split() {
+  const s = state.split;
+  if (s.order) {
+    const o = s.order;
+    return `<div class="card focus"><span class="pill good">${ic('check', 14)} Order placed</span><h1>Group order on its way</h1><p class="muted">${esc(swiggy.restaurant.name)} &middot; ${fmt(o.total)} for ${FRIENDS.length} people</p>
+      ${FRIENDS.map(f => `<div class="row"><span>${f.name}</span><b class="num">${fmt(o.shares[f.id])}</b></div>`).join('')}
+      ${tracker(['Accepted', 'Preparing', 'Out for delivery', 'Arrived'], o.stage)}
+      <button class="btn alt" data-a="split-new">Start another group order</button></div>`;
+  }
+  const cap = Math.floor(s.budget / FRIENDS.length), total = FRIENDS.reduce((t, f) => t + personStats(f.id).sub, 0);
+  const me = personStats(s.active), cart = s.carts[s.active];
+  const overCount = FRIENDS.filter(f => personStats(f.id).over).length;
+  const swaps = Object.keys(cart).map(id => find(swiggy.menu, id)).filter(it => it.swap && find(swiggy.menu, it.swap).price < it.price);
+  let tip = '';
+  if (me.over) {
+    const need = me.sub - me.cap;
+    tip = swaps.length ? `<div class="tip bad">${ic('alert')}<div><b>${fmt(need)} over your cap.</b> Smart Bill suggests:${swaps.map(it => { const alt = find(swiggy.menu, it.swap); return `<div style="margin-top:8px">${esc(it.name)} &rarr; ${esc(alt.name)}, saves ${fmt(it.price - alt.price)}<br><button class="swap" data-a="swap" data-id="${it.id}">Swap it</button></div>`; }).join('')}</div></div>` : `<div class="tip bad">${ic('alert')}<span>${fmt(need)} over your cap. Remove an item to continue.</span></div>`;
+  } else if (me.cap - me.sub >= 39) tip = `<div class="tip good">${ic('check')}<span>${fmt(me.cap - me.sub)} left under your cap. You can add a Masala Chai or Lemon Soda.</span></div>`;
+  const mine = Math.min(me.sub, 99999), canCredit = s.active === 'riya';
+  const riyaShare = personStats('riya').sub;
+  const disabled = overCount > 0 || total === 0 || !canPay(state.pay, riyaShare);
+  return `
+    <div><p class="eyebrow">Split Bite &middot; ${esc(swiggy.restaurant.name)}</p><h1>Everyone orders what they like, inside their cap</h1><p class="muted">${esc(swiggy.restaurant.note)}</p></div>
+    <div class="card"><div class="row"><div><p class="muted">Group budget</p><b class="num" style="font-size:22px">${fmt(s.budget)}</b></div>
+      <div class="qty"><button data-a="budget" data-d="-100" aria-label="Lower group budget">${ic('minus', 16)}</button><button data-a="budget" data-d="100" aria-label="Raise group budget">${ic('plus', 16)}</button></div></div>
+      <div class="row"><span class="muted">Cap per person (${FRIENDS.length} people)</span><b class="num">${fmt(cap)}</b></div>
+      <div class="chips" role="group" aria-label="Choose a person">${FRIENDS.map(f => { const p = personStats(f.id); return `<button class="chip ${p.over ? 'over' : 'ok'}" data-a="person" data-id="${f.id}" aria-pressed="${s.active === f.id}">${f.name} ${fmt(p.sub)}</button>`; }).join('')}</div></div>
+    <div class="card"><div class="row"><h2>${FRIENDS.find(f => f.id === s.active).name}'s order</h2><span class="pill ${me.over ? 'bad' : 'good'}">${fmt(me.sub)} of ${fmt(me.cap)}</span></div>
+      <div class="bar ${me.over ? 'over' : ''}"><i style="width:${Math.min(100, me.cap ? me.sub / me.cap * 100 : 0)}%"></i></div>
+      ${tip}
+      <div>${swiggy.menu.map(it => qtyRow(it, cart[it.id], 'split')).join('')}</div></div>
+    <div class="card"><div class="row"><span>Group total</span><b class="num">${fmt(total)}</b></div>
+      ${overCount ? `<p class="muted">${overCount} ${overCount === 1 ? 'person is' : 'people are'} over the cap. Fix it to place the order.</p>` : ''}
+      <h3>Pay Riya's share (${fmt(riyaShare)})</h3>${payBlock(riyaShare)}
+      <button class="btn" data-a="place-split" ${disabled ? 'disabled' : ''}>Place group order</button></div>`;
+}
+
+function pre() {
+  const p = state.pre;
+  if (p.order) {
+    const o = p.order;
+    return `<div class="card focus"><span class="pill good">${ic('check', 14)} Pre-order confirmed</span><h1>Ready when your class ends</h1>
+      <p class="muted">Pickup at ${esc(swiggy.points[o.point])}, ${esc(swiggy.slots[o.slot])}</p>
+      <div><p class="muted">Show this code</p><p class="code">${o.code}</p></div>
+      ${tracker(['Order accepted', 'Being prepared', 'Ready at your block', 'Picked up'], o.stage)}
+      <p class="muted">Paid ${fmt(o.total)}</p><button class="btn alt" data-a="pre-new">Order again</button></div>`;
+  }
+  const total = sumCart(p.cart, swiggy.canteen);
+  return `
+    <div><p class="eyebrow">Canteen pre-order</p><h1>Order in class. Pick up between lectures.</h1></div>
+    <div class="card"><h2>Pickup window</h2><div class="chips" role="group" aria-label="Pickup window">${swiggy.slots.map((s, i) => `<button class="chip" data-a="slot" data-i="${i}" aria-pressed="${p.slot === i}">${s}</button>`).join('')}</div>
+      <h2>Pickup point</h2><div class="chips" role="group" aria-label="Pickup point">${swiggy.points.map((s, i) => `<button class="chip" data-a="point" data-i="${i}" aria-pressed="${p.point === i}">${s}</button>`).join('')}</div></div>
+    <div class="card"><h2>Campus canteen menu</h2><div>${swiggy.canteen.map(it => qtyRow(it, p.cart[it.id], 'pre')).join('')}</div></div>
+    <div class="card"><div class="row"><span>Total</span><b class="num">${fmt(total)}</b></div>${payBlock(total)}
+      <button class="btn" data-a="place-pre" ${total && canPay(state.pay, total) ? '' : 'disabled'}>Place pre-order</button></div>`;
+}
+
+function rush() {
+  const r = state.rush;
+  if (r.order) {
+    const o = r.order;
+    return `<div class="card focus"><span class="pill good">${ic('check', 14)} On its way</span><h1>Arriving in about ${o.eta} minutes</h1><p class="muted">Delivering to ${esc(swiggy.rushPoints[o.point])}</p>
+      ${tracker(['Packed', 'Rider on the way', 'Arrived'], o.stage)}<p class="muted">Paid ${fmt(o.total)}</p><button class="btn alt" data-a="rush-new">New rush order</button></div>`;
+  }
+  const total = sumCart(r.cart, swiggy.rush);
+  return `
+    <div><p class="eyebrow">Exam Rush &middot; 15 to 30 minute delivery</p><h1>Forgot something before the exam?</h1></div>
+    <div class="card"><div>${swiggy.rush.map(it => qtyRow(it, r.cart[it.id], 'rush', it.sub)).join('')}</div></div>
+    <div class="card"><h2>Deliver to</h2><div class="chips" role="group" aria-label="Delivery point">${swiggy.rushPoints.map((s, i) => `<button class="chip" data-a="rpoint" data-i="${i}" aria-pressed="${r.point === i}">${s}</button>`).join('')}</div></div>
+    <div class="card"><div class="row"><span>Total</span><b class="num">${fmt(total)}</b></div>${payBlock(total)}
+      <button class="btn" data-a="place-rush" ${total && canPay(state.pay, total) ? '' : 'disabled'}>Deliver in about 20 min</button></div>`;
+}
+
+/* ---------- shell ---------- */
+const STEPS = [
+  ['Week 4, money is low', 'home'], ['Unlock month-end credit', 'credit'], ['Order with friends in a cap', 'split'],
+  ['Pre-order between classes', 'pre'], ['Repay on the 1st', 'credit']
+];
+const TABS = [['home', 'Home', 'home'], ['credit', 'Credit', 'credit'], ['split', 'Split Bite', 'users'], ['pre', 'Pre-order', 'clock'], ['rush', 'Exam Rush', 'bolt']];
+const SCREENS = { home, credit: creditScreen, split, pre, rush };
+
+function render() {
+  const phone = document.getElementById('phone');
+  const keep = phone.querySelector('main'), top = keep ? keep.scrollTop : 0;
+  const sTitle = STEPS[state.step - 1];
+  const showGuide = state.step >= 1;
+  phone.innerHTML = `
+    <div class="top"><div class="brand"><div class="logo">${ic('bag', 20)}</div><div><b>Campus Copilot</b><span>VIT Bhopal &middot; demo data</span></div></div><button class="ghost" data-a="reset">Reset demo</button></div>
+    ${showGuide ? `<div class="guide"><div class="dots" aria-hidden="true">${STEPS.map((_, i) => `<i class="${i + 1 === state.step ? 'on' : ''}"></i>`).join('')}</div><p><b>Step ${state.step} of 5</b>${sTitle[0]}</p>${state.step > 1 ? '<button class="prev" data-a="step" data-d="-1" aria-label="Previous step">Back</button>' : ''}${state.step < 5 ? '<button data-a="step" data-d="1">Next</button>' : ''}</div>` : ''}
+    <main id="main">${SCREENS[state.tab]()}<p class="foot">Prototype with demo data. Credit terms, offers and prices are placeholders.</p></main>
+    <nav class="nav" aria-label="Main">${TABS.map(([k, l, i]) => `<button data-a="go" data-t="${k}" ${state.tab === k ? 'aria-current="page"' : ''}>${ic(i, 22)}${l}</button>`).join('')}</nav>
+    ${state.toast ? `<div class="toast" role="status">${esc(state.toast)}</div>` : ''}`;
+  phone.style.position = 'relative';
+  const main = phone.querySelector('main'); main.scrollTop = top;
+}
+
+function advance(order, last, ms) {
+  const tick = () => { if (order.stage < last) { order.stage++; render(); setTimeout(tick, ms); } };
+  setTimeout(tick, ms);
+}
+const tabToStep = { home: 1, credit: 2, split: 3, pre: 4 };
+
+document.getElementById('phone').addEventListener('click', e => {
+  const el = e.target.closest('[data-a]'); if (!el) return;
+  const a = el.dataset.a, d = +el.dataset.d, id = el.dataset.id, s = state.split;
+  const setQty = (cart, id, d) => { cart[id] = Math.max(0, (cart[id] || 0) + d); if (!cart[id]) delete cart[id]; };
+  if (a === 'pay') return;
+  if (a === 'go') { state.tab = el.dataset.t; if (tabToStep[state.tab]) state.step = (state.tab === 'credit' && state.step === 5) ? 5 : tabToStep[state.tab]; }
+  else if (a === 'step') { state.step = Math.min(5, Math.max(1, state.step + d)); state.tab = STEPS[state.step - 1][1]; }
+  else if (a === 'reset') { state = fresh(); }
+  else if (a === 'deals') { return toast('Campus deals are demo offers in this prototype.'); }
+  else if (a === 'bulk-size') state.bulk.size = +el.dataset.n;
+  else if (a === 'bulk-head') state.bulk.head = Math.max(50, state.bulk.head + d);
+  else if (a === 'bulk-go') return toast('Bulk order draft saved for ' + state.bulk.size + ' people.');
+  else if (a === 'accept') { state.credit.accepted = true; state.pay = 'credit'; state.toast = 'Credit unlocked: ' + fmt(600) + ' ready to use.'; setTimeout(() => { state.toast = ''; render(); }, 2600); }
+  else if (a === 'repay') { const c = state.credit; c.used = 0; c.repaid = true; c.limit = 1000; c.points += 40; state.pay = 'wallet'; }
+  else if (a === 'budget') s.budget = Math.max(200, s.budget + d);
+  else if (a === 'person') s.active = id;
+  else if (a === 'split-q') setQty(s.carts[s.active], id, d);
+  else if (a === 'swap') { const cart = s.carts[s.active], alt = find(swiggy.menu, id).swap; cart[alt] = (cart[alt] || 0) + cart[id]; delete cart[id]; }
+  else if (a === 'place-split') {
+    const shares = {}; FRIENDS.forEach(f => shares[f.id] = personStats(f.id).sub);
+    charge(state.pay, shares.riya);
+    s.order = { shares, total: Object.values(shares).reduce((x, y) => x + y, 0), stage: 0 }; advance(s.order, 3, 2500);
+  }
+  else if (a === 'split-new') { s.order = null; }
+  else if (a === 'slot') state.pre.slot = +el.dataset.i;
+  else if (a === 'point') state.pre.point = +el.dataset.i;
+  else if (a === 'pre-q') setQty(state.pre.cart, id, d);
+  else if (a === 'place-pre') {
+    const p = state.pre, total = sumCart(p.cart, swiggy.canteen); charge(state.pay, total);
+    p.order = { total, slot: p.slot, point: p.point, code: 'Q-' + (4000 + Math.floor(Math.random() * 5000)), stage: 0 }; advance(p.order, 3, 2500);
+  }
+  else if (a === 'pre-new') { state.pre.order = null; state.pre.cart = {}; }
+  else if (a === 'rush-q') setQty(state.rush.cart, id, d);
+  else if (a === 'rpoint') state.rush.point = +el.dataset.i;
+  else if (a === 'place-rush') {
+    const r = state.rush, total = sumCart(r.cart, swiggy.rush); charge(state.pay, total);
+    r.order = { total, point: r.point, eta: 20, stage: 0 }; advance(r.order, 2, 2500);
+  }
+  else if (a === 'rush-new') { state.rush.order = null; state.rush.cart = {}; }
+  render();
+});
+document.getElementById('phone').addEventListener('change', e => {
+  if (e.target.dataset.a === 'pay') { state.pay = e.target.dataset.m; render(); }
+});
+async function loadCampusMenu() {
+  try {
+    const response = await fetch(
+      "http://172.25.180.212:8000/api/v1/hub/menu"
+    );
+
+    if (!response.ok) {
+      throw new Error("Backend error: " + response.status);
+    }
+
+    const data = await response.json();
+
+    swiggy.menu = data.map(item => ({
+      id: String(item.id),
+      name: item.name,
+      price: item.price_inr,
+      vendor: item.vendor,
+      category: item.category,
+      protein_tag: item.protein_tag,
+      value_score: item.value_score
+    }));
+
+    swiggy.canteen = swiggy.menu.filter(
+      item => item.vendor === "AB1 Block Canteen"
+    );
+
+    // Reset carts to use backend menu IDs
+    state.split.carts = {
+      riya: { "2": 1 },
+      aman: { "4": 1 },
+      kavya: { "5": 1 },
+      dev: { "6": 1 }
+    };
+
+    state.pre.cart = { "1": 1, "3": 1 };
+
+    render();
+
+    console.log("Backend menu loaded successfully", data);
+
+  } catch (error) {
+    console.error("Menu loading failed:", error);
+    state.toast = "Backend menu could not be loaded.";
+    render();
+  }
+}
+
+render();
+loadCampusMenu();
+</script>
+
+</body>
+</html>
