@@ -151,7 +151,72 @@ h3 { font-size: 15px; }
 .foot { font-size: 12.5px; color: var(--muted); text-align: center; padding: 4px 8px 8px; }
 @media (max-width: 480px) { .phone { border-radius: 22px; } }
 @media (prefers-reduced-motion: no-preference) { .bar i { transition: width .3s; } }
-</style>
+.auth-wrap {
+  width: 100%;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.auth-brand {
+  text-align: center;
+  padding: 12px 8px;
+}
+
+.auth-brand .logo {
+  margin: 0 auto 12px;
+  width: 48px;
+  height: 48px;
+}
+
+.auth-brand h1 {
+  margin-bottom: 6px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.auth-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.auth-form input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface2);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+}
+
+.auth-form input:focus {
+  outline: 2px solid var(--accent);
+  border-color: var(--accent);
+}
+
+.auth-switch {
+  border: 0;
+  background: transparent;
+  color: var(--accent-ink);
+  font-weight: 700;
+  padding: 8px;
+}
+
+.auth-message {
+  color: var(--bad);
+  font-size: 13px;
+  min-height: 18px;
+}</style>
 <style>html{color-scheme:light}body{margin:0}</style>
 </head>
 <body>
@@ -193,7 +258,16 @@ const TIERS = [300, 600, 1000];
 
 const fmt = n => '\u20B9' + Math.round(n).toLocaleString('en-IN');
 const find = (list, id) => list.find(x => x.id === id);
-const sumCart = (cart, list) => Object.entries(cart).reduce((s, [id, q]) => s + q * find(list, id).price, 0);
+const sumCart = (cart, list) => Object.entries(cart).reduce((total, [id, quantity]) => {
+    const item = find(list, id);
+
+    if (!item) {
+      console.warn("Menu item not found:", id);
+      return total;
+    }
+
+    return total + quantity * item.price;
+  }, 0);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const ICON = {
@@ -212,6 +286,20 @@ const ICON = {
   bag: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 016 0v2"/>'
 };
 const ic = (n, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
+const API_BASE = "https://quantum-loop-campus-copilot.onrender.com";
+const TOKEN_KEY = "campus_copilot_token";
+
+let authToken = sessionStorage.getItem(TOKEN_KEY);
+let authMode = "login";
+let authLoading = false;
+let currentStudent = sessionStorage.getItem("campus_copilot_name") || "";
+let studentProfile = null;
+let studentDashboard = null;
+let orderSaving = false;
+let menuLoading = false;
+let menuReady = false;
+let menuError = "";
+let authNotice = "";
 
 let state;
 function fresh() {
@@ -236,37 +324,96 @@ const payBlock = total => {
   const opts = [['wallet', 'Swiggy Money', fmt(state.wallet)], ['credit', 'Campus Credit', state.credit.accepted ? fmt(avail()) + ' available' : 'Not unlocked']];
   return `<div class="pay" role="radiogroup" aria-label="Pay with">${opts.map(([m, n, v]) => {
     const ok = canPay(m, total), on = state.pay === m;
-    return `<label class="${on ? 'on' : ''} ${ok ? '' : 'off'}"><input type="radio" name="pay" data-a="pay" data-m="${m}" ${on ? 'checked' : ''}> <span style="flex:1">${n}</span><span class="muted num">${v}</span></label>`;
+    return `<label class="${on ? 'on' : ''} ${ok ? '' : 'off'}"><input type="radio" name="pay" data-a="pay" data-m="${m}" ${on ? 'checked' : ''}${ok ? '' : 'disabled'}> <span style="flex:1">${n}</span><span class="muted num">${v}</span></label>`;
   }).join('')}${canPay(state.pay, total) ? '' : `<p class="muted">${state.pay === 'credit' && !state.credit.accepted ? 'Unlock your credit on the Credit tab.' : 'Not enough balance for this order. Try the other option.'}</p>`}</div>`;
 };
 const qtyRow = (it, q, pre, sub) => `<div class="item"><div class="nm"><b>${esc(it.name)}</b><span>${fmt(it.price)}${sub ? ' &middot; ' + esc(sub) : ''}</span></div><div class="qty"><button data-a="${pre}-q" data-id="${it.id}" data-d="-1" aria-label="Remove one ${esc(it.name)}" ${q ? '' : 'disabled'}>${ic('minus', 16)}</button><output>${q || 0}</output><button data-a="${pre}-q" data-id="${it.id}" data-d="1" aria-label="Add one ${esc(it.name)}">${ic('plus', 16)}</button></div></div>`;
 const tracker = (stages, at) => `<div class="steps">${stages.map((s, i) => `<div class="${i <= at ? 'done' : ''}"><i></i>${s}</div>`).join('')}</div>`;
 
 /* ---------- screens ---------- */
+
 function home() {
-  const c = state.credit, b = state.bulk, total = b.size * b.head;
+   const c = state.credit;
+  const b = state.bulk;
+  const total = b.size * b.head;
+
+  const studentName = currentStudent || "Student";
+
+  const spent = studentDashboard?.monthly_spent_inr;
+  const orders = studentDashboard?.monthly_order_count;
+  const budget = studentProfile?.monthly_budget_inr;
+
   return `
-  <div class="card"><div class="row"><div><p class="eyebrow">Week 4 &middot; 9 days to month-end</p><h1>Hi Riya, you have ${fmt(state.wallet)} left for food</h1></div></div>
-    <div class="stats"><div class="stat"><b>${fmt(1850)}</b><span>Spent so far</span></div><div class="stat"><b>14</b><span>Orders this month</span></div><div class="stat"><b>${fmt(state.wallet)}</b><span>Swiggy Money</span></div></div>
-  </div>
-  <div class="card focus"><div class="row"><span class="pill accent">${ic('spark', 14)} Copilot</span></div>
-    ${c.accepted ? `<h2>Campus Credit: ${fmt(avail())} available</h2><p class="muted">Use it at checkout. Repay on 1 Jan.</p>` : `<h2>You have a ${fmt(600)} month-end credit waiting</h2><p class="muted">Based on how you ordered this month. Repay on the 1st.</p>`}
-    <button class="btn" data-a="go" data-t="credit">${c.accepted ? 'View credit' : 'See my credit'}</button></div>
-  <div class="tiles">
-    <button class="tile" data-a="go" data-t="split">${ic('users', 24)}<b>Split Bite</b><span>Group order with a cap for each person</span></button>
-    <button class="tile" data-a="go" data-t="pre">${ic('clock', 24)}<b>Canteen pre-order</b><span>Order in class, pick up at your block</span></button>
-    <button class="tile" data-a="go" data-t="rush">${ic('bolt', 24)}<b>Exam Rush</b><span>Printouts and first aid in 15 to 30 min</span></button>
-    <button class="tile" data-a="deals">${ic('tag', 24)}<b>Campus deals</b><span>Student offers near VIT Bhopal</span></button>
-  </div>
-  <div class="card"><div class="row"><h2>Swiggy for Campus</h2><span class="pill">Demo offers</span></div>
-    <div class="item"><div class="nm"><b>Student discount on canteen orders</b><span>Show your college ID at pickup</span></div></div>
-    <div class="item"><div class="nm"><b>Nearby: Spice Route Kitchen</b><span>0.6 km &middot; ready in about 20 min</span></div></div>
-    <h3>Bulk order for an event</h3>
-    <div class="chips" role="group" aria-label="Group size">${[5, 10, 15, 50].map(n => `<button class="chip" data-a="bulk-size" data-n="${n}" aria-pressed="${b.size === n}">${n} people</button>`).join('')}</div>
-    <div class="row"><span class="muted">Budget per person</span><div class="qty"><button data-a="bulk-head" data-d="-25" aria-label="Lower budget">${ic('minus', 16)}</button><output class="num">${fmt(b.head)}</output><button data-a="bulk-head" data-d="25" aria-label="Raise budget">${ic('plus', 16)}</button></div></div>
-    <div class="row"><span>Event total</span><b class="num">${fmt(total)}</b></div>
-    <div class="row"><span class="muted">With a 10% student bulk rate (demo)</span><b class="num">${fmt(total * .9)}</b></div>
-    <button class="btn alt" data-a="bulk-go">Start bulk order</button></div>`;
+    <div class="card">
+      <div class="row">
+        <div>
+          <p class="eyebrow">Your Campus Dashboard</p>
+          <h1>Hi ${esc(studentName)}, welcome back!</h1>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <b>${spent !== undefined ? fmt(spent) : "—"}</b>
+          <span>Spent this month</span>
+        </div>
+
+        <div class="stat">
+          <b>${orders !== undefined ? orders : "—"}</b>
+          <span>Orders this month</span>
+        </div>
+
+        <div class="stat">
+          <b>${budget !== undefined ? fmt(budget) : "—"}</b>
+          <span>Monthly food budget</span>
+        </div>
+      </div>
+
+      <p class="muted">
+        Your dashboard shows activity saved to your account.
+      </p>
+    </div>
+
+    <div class="card focus">
+      <div class="row">
+        <span class="pill accent">${ic('spark', 14)} Copilot</span>
+      </div>
+
+      <h2>Welcome to your campus food dashboard</h2>
+      <p class="muted">
+        Explore group ordering, canteen pre-orders and campus food options.
+      </p>
+      <button class="btn" data-a="go" data-t="split">
+        Explore Split Bite
+      </button>
+    </div>
+
+    <div class="tiles">
+      <button class="tile" data-a="go" data-t="split">
+        ${ic('users', 24)}
+        <b>Split Bite</b>
+        <span>Group order with a cap for each person</span>
+      </button>
+
+      <button class="tile" data-a="go" data-t="pre">
+        ${ic('clock', 24)}
+        <b>Canteen pre-order</b>
+        <span>Order in class, pick up at your block</span>
+      </button>
+
+      <button class="tile" data-a="go" data-t="rush">
+        ${ic('bolt', 24)}
+        <b>Exam Rush</b>
+        <span>Printouts and stationery delivery</span>
+      </button>
+
+      <button class="tile" data-a="deals">
+        ${ic('tag', 24)}
+        <b>Campus deals</b>
+        <span>Student offers near VIT Bhopal</span>
+      </button>
+    </div>
+  `;
 }
 
 function creditScreen() {
@@ -371,7 +518,6 @@ function rush() {
       <button class="btn" data-a="place-rush" ${total && canPay(state.pay, total) ? '' : 'disabled'}>Deliver in about 20 min</button></div>`;
 }
 
-/* ---------- shell ---------- */
 const STEPS = [
   ['Week 4, money is low', 'home'], ['Unlock month-end credit', 'credit'], ['Order with friends in a cap', 'split'],
   ['Pre-order between classes', 'pre'], ['Repay on the 1st', 'credit']
@@ -379,19 +525,152 @@ const STEPS = [
 const TABS = [['home', 'Home', 'home'], ['credit', 'Credit', 'credit'], ['split', 'Split Bite', 'users'], ['pre', 'Pre-order', 'clock'], ['rush', 'Exam Rush', 'bolt']];
 const SCREENS = { home, credit: creditScreen, split, pre, rush };
 
+function renderAuth() {
+  const isRegister = authMode === "register";
+
+  return `
+    <main id="main">
+      <div class="auth-wrap">
+        <div class="auth-brand">
+          <div class="logo">${ic('bag', 28)}</div>
+          <h1>Campus Copilot</h1>
+          <p class="muted">Your campus food companion at VIT Bhopal</p>
+        </div>
+
+        <div class="card">
+          <div>
+            <p class="eyebrow">${isRegister ? "Create account" : "Welcome back"}</p>
+            <h2>${isRegister ? "Join Campus Copilot" : "Login to continue"}</h2>
+            <p class="muted">
+              ${isRegister
+                ? "Create your student account to get started."
+                : "Sign in to access your campus dashboard."}
+            </p>
+          </div>
+
+          <form class="auth-form" id="authForm">
+            ${isRegister ? `
+              <label>
+                Full name
+                <input name="name" type="text" placeholder="Enter your name"
+                  minlength="2" required autocomplete="name">
+              </label>
+
+              <label>
+                Date of birth
+                <input name="date_of_birth" type="date" required>
+              </label>
+            ` : ""}
+
+            <label>
+              Email address
+              <input name="email" type="email"
+                placeholder="Enter your email" required autocomplete="email">
+            </label>
+
+            <label>
+              Password
+              <input name="password" type="password"
+                placeholder="${isRegister ? "At least 8 characters" : "Enter your password"}"
+                minlength="${isRegister ? 8 : 1}" required
+                autocomplete="${isRegister ? "new-password" : "current-password"}">
+            </label>
+
+            ${isRegister ? `
+              <label>
+                Monthly food budget (₹)
+                <input name="monthly_budget_inr" type="number"
+                  min="1" value="3000" required>
+              </label>
+            ` : ""}
+
+            <p class="auth-message" id="authMessage" role="alert">
+              ${esc(authNotice)}</p>
+
+            <button class="btn" type="submit" id="authSubmit"
+              ${authLoading ? "disabled" : ""}>
+              ${authLoading ? "Please wait..." : isRegister ? "Create account" : "Login"}
+            </button>
+          </form>
+
+          <button class="auth-switch" data-a="auth-switch">
+            ${isRegister
+              ? "Already have an account? Login"
+              : "New to Campus Copilot? Create an account"}
+          </button>
+        </div>
+
+        <p class="foot">VIT Bhopal · Campus Copilot</p>
+      </div>
+    </main>
+  `;
+}
+
 function render() {
   const phone = document.getElementById('phone');
-  const keep = phone.querySelector('main'), top = keep ? keep.scrollTop : 0;
+
+  // Login-first protection
+  if (!authToken) {
+    phone.innerHTML = renderAuth();
+    phone.style.position = 'relative';
+    return;
+  }
+
+  const keep = phone.querySelector('main');
+  const top = keep ? keep.scrollTop : 0;
   const sTitle = STEPS[state.step - 1];
-  const showGuide = state.step >= 1;
+
   phone.innerHTML = `
-    <div class="top"><div class="brand"><div class="logo">${ic('bag', 20)}</div><div><b>Campus Copilot</b><span>VIT Bhopal &middot; demo data</span></div></div><button class="ghost" data-a="reset">Reset demo</button></div>
-    ${showGuide ? `<div class="guide"><div class="dots" aria-hidden="true">${STEPS.map((_, i) => `<i class="${i + 1 === state.step ? 'on' : ''}"></i>`).join('')}</div><p><b>Step ${state.step} of 5</b>${sTitle[0]}</p>${state.step > 1 ? '<button class="prev" data-a="step" data-d="-1" aria-label="Previous step">Back</button>' : ''}${state.step < 5 ? '<button data-a="step" data-d="1">Next</button>' : ''}</div>` : ''}
-    <main id="main">${SCREENS[state.tab]()}<p class="foot">Prototype with demo data. Credit terms, offers and prices are placeholders.</p></main>
-    <nav class="nav" aria-label="Main">${TABS.map(([k, l, i]) => `<button data-a="go" data-t="${k}" ${state.tab === k ? 'aria-current="page"' : ''}>${ic(i, 22)}${l}</button>`).join('')}</nav>
-    ${state.toast ? `<div class="toast" role="status">${esc(state.toast)}</div>` : ''}`;
+    <div class="top">
+      <div class="brand">
+        <div class="logo">${ic('bag', 20)}</div>
+        <div>
+          <b>Campus Copilot</b>
+          <span>VIT Bhopal · ${esc(currentStudent || "Student")}</span>
+        </div>
+      </div>
+      <button class="ghost" data-a="logout">Logout</button>
+    </div>
+
+    <div class="guide">
+      <div class="dots" aria-hidden="true">
+        ${STEPS.map((_, i) =>
+          `<i class="${i + 1 === state.step ? 'on' : ''}"></i>`
+        ).join('')}
+      </div>
+      <p><b>Step ${state.step} of 5</b>${sTitle[0]}</p>
+      ${state.step > 1
+        ? '<button class="prev" data-a="step" data-d="-1">Back</button>'
+        : ''}
+      ${state.step < 5
+        ? '<button data-a="step" data-d="1">Next</button>'
+        : ''}
+    </div>
+
+    <main id="main">
+      ${SCREENS[state.tab]()}
+      <p class="foot">
+        Prototype with demo data. Credit terms, offers and prices are placeholders.
+      </p>
+    </main>
+
+    <nav class="nav" aria-label="Main">
+      ${TABS.map(([k, l, i]) => `
+        <button data-a="go" data-t="${k}"
+          ${state.tab === k ? 'aria-current="page"' : ''}>
+          ${ic(i, 22)}${l}
+        </button>
+      `).join('')}
+    </nav>
+
+    ${state.toast
+      ? `<div class="toast" role="status">${esc(state.toast)}</div>`
+      : ''}
+  `;
+
   phone.style.position = 'relative';
-  const main = phone.querySelector('main'); main.scrollTop = top;
+  const main = phone.querySelector('main');
+  main.scrollTop = top;
 }
 
 function advance(order, last, ms) {
@@ -399,10 +678,131 @@ function advance(order, last, ms) {
   setTimeout(tick, ms);
 }
 const tabToStep = { home: 1, credit: 2, split: 3, pre: 4 };
+async function submitAuth(form) {
+  if (authLoading) return;
 
-document.getElementById('phone').addEventListener('click', e => {
+  const formData = new FormData(form);
+  const isRegister = authMode === "register";
+
+  const payload = {
+    email: formData.get("email").trim(),
+    password: formData.get("password")
+  };
+
+  let endpoint = "/api/v1/students/login";
+
+  if (isRegister) {
+    endpoint = "/api/v1/students/register";
+
+    payload.name = formData.get("name").trim();
+    payload.date_of_birth = formData.get("date_of_birth");
+    payload.monthly_budget_inr =
+      Number(formData.get("monthly_budget_inr"));
+    payload.food_preferences = [];
+  }
+
+  authLoading = true;
+  render();
+
+  try {
+    const response = await fetch(API_BASE + endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      let message = result.detail || "Authentication failed.";
+
+      if (Array.isArray(message)) {
+        message = message.map(item => item.msg || "Invalid input").join(", ");
+      }
+
+      throw new Error(message);
+    }
+
+    if (!result.access_token) {
+      throw new Error("The server did not return an access token.");
+    }
+
+    authToken = result.access_token;
+    sessionStorage.setItem(TOKEN_KEY, authToken);
+
+    currentStudent = result.name || payload.name || payload.email;
+    sessionStorage.setItem("campus_copilot_name", currentStudent);
+
+    state = fresh();
+    authLoading = false;
+
+    render();
+    await loadCampusMenu();
+    await loadStudentDashboard();
+
+  } catch (error) {
+    authLoading = false;
+    render();
+    authNotice = error.message || "Unable to connect to the server.";
+    const message = document.getElementById("authMessage");
+
+    if (message) {
+      message.textContent = authNotice;
+    }
+  }
+}
+document.getElementById('phone').addEventListener('click', async e => {
   const el = e.target.closest('[data-a]'); if (!el) return;
   const a = el.dataset.a, d = +el.dataset.d, id = el.dataset.id, s = state.split;
+  if (a === "auth-switch") {
+  authMode = authMode === "login" ? "register" : "login";
+  render();
+  return;
+}
+
+
+function logoutToLogin(message = "") {
+  sessionStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem("campus_copilot_name");
+
+  authToken = null;
+  currentStudent = "";
+  studentProfile = null;
+  studentDashboard = null;
+
+  authMode = "login";
+  authNotice = message;
+  orderSaving = false;
+
+  state = fresh();
+  render();
+}
+
+async function authenticatedFetch(url, options = {}) {
+  if (!authToken) {
+    logoutToLogin("Please log in to continue.");
+    throw new Error("Please log in again.");
+  }
+
+  const headers = {
+    ...(options.headers || {}),
+    Authorization: `Bearer ${authToken}`
+  };
+
+  const response = await fetch(url, {
+    ...options,
+    headers
+  });
+
+  if (response.status === 401) {
+    logoutToLogin("Your session has expired. Please log in again.");
+    throw new Error("Your session has expired.");
+  }
+
+  return response;
+}
   const setQty = (cart, id, d) => { cart[id] = Math.max(0, (cart[id] || 0) + d); if (!cart[id]) delete cart[id]; };
   if (a === 'pay') return;
   if (a === 'go') { state.tab = el.dataset.t; if (tabToStep[state.tab]) state.step = (state.tab === 'credit' && state.step === 5) ? 5 : tabToStep[state.tab]; }
@@ -419,27 +819,120 @@ document.getElementById('phone').addEventListener('click', e => {
   else if (a === 'split-q') setQty(s.carts[s.active], id, d);
   else if (a === 'swap') { const cart = s.carts[s.active], alt = find(swiggy.menu, id).swap; cart[alt] = (cart[alt] || 0) + cart[id]; delete cart[id]; }
   else if (a === 'place-split') {
-    const shares = {}; FRIENDS.forEach(f => shares[f.id] = personStats(f.id).sub);
-    charge(state.pay, shares.riya);
-    s.order = { shares, total: Object.values(shares).reduce((x, y) => x + y, 0), stage: 0 }; advance(s.order, 3, 2500);
-  }
+    if (orderSaving) return;
+
+    const shares = {};
+    FRIENDS.forEach(f => {
+        shares[f.id] = personStats(f.id).sub;
+    });
+
+    const studentShare = shares.riya;
+
+    orderSaving = true;
+
+    try {
+        await saveOrderToBackend(
+            "Split Bite - " + swiggy.restaurant.name,
+            studentShare
+        );
+
+        charge(state.pay, studentShare);
+
+        s.order = {
+            shares,
+            total: Object.values(shares).reduce((x, y) => x + y, 0),
+            stage: 0
+        };
+
+        advance(s.order, 3, 2500);
+
+    } catch (error) {
+        state.toast = error.message || "Unable to place group order.";
+    } finally {
+        orderSaving = false;
+    }
+}
+  
   else if (a === 'split-new') { s.order = null; }
   else if (a === 'slot') state.pre.slot = +el.dataset.i;
   else if (a === 'point') state.pre.point = +el.dataset.i;
   else if (a === 'pre-q') setQty(state.pre.cart, id, d);
   else if (a === 'place-pre') {
-    const p = state.pre, total = sumCart(p.cart, swiggy.canteen); charge(state.pay, total);
-    p.order = { total, slot: p.slot, point: p.point, code: 'Q-' + (4000 + Math.floor(Math.random() * 5000)), stage: 0 }; advance(p.order, 3, 2500);
+   if (orderSaving) return;
+
+    const p = state.pre;
+    const total = sumCart(p.cart, swiggy.canteen);
+
+    orderSaving = true;
+
+    try {
+        const restaurantName =
+            swiggy.canteen[0]?.vendor || "Campus Canteen";
+
+        await saveOrderToBackend(restaurantName, total);
+
+        charge(state.pay, total);
+
+        p.order = {
+            total,
+            slot: p.slot,
+            point: p.point,
+            code: 'Q-' + (4000 + Math.floor(Math.random() * 5000)),
+            stage: 0
+        };
+
+        advance(p.order, 3, 2500);
+
+    } catch (error) {
+        state.toast = error.message || "Unable to place pre-order.";
+    } finally {
+        orderSaving = false;
+    }
   }
   else if (a === 'pre-new') { state.pre.order = null; state.pre.cart = {}; }
   else if (a === 'rush-q') setQty(state.rush.cart, id, d);
   else if (a === 'rpoint') state.rush.point = +el.dataset.i;
   else if (a === 'place-rush') {
-    const r = state.rush, total = sumCart(r.cart, swiggy.rush); charge(state.pay, total);
-    r.order = { total, point: r.point, eta: 20, stage: 0 }; advance(r.order, 2, 2500);
-  }
+    if (orderSaving) return;
+
+  if (!menuReady) {
+  toast("The campus menu is not ready. Please try again.");
+  return;
+}
+
+orderSaving = true;
+render();
+
+    try {
+        await saveOrderToBackend("Campus Exam Rush", total);
+
+        charge(state.pay, total);
+
+        r.order = {
+            total,
+            point: r.point,
+            eta: 20,
+            stage: 0
+        };
+
+        advance(r.order, 2, 2500);
+
+    } catch (error) {
+        state.toast = error.message || "Unable to place Exam Rush order.";
+    } finally {
+        orderSaving = false;
+        render();
+    }
+}
   else if (a === 'rush-new') { state.rush.order = null; state.rush.cart = {}; }
   render();
+});
+
+document.getElementById('phone').addEventListener('submit', e => {
+  if (e.target.id === 'authForm') {
+    e.preventDefault();
+    submitAuth(e.target);
+  }
 });
 document.getElementById('phone').addEventListener('change', e => {
   if (e.target.dataset.a === 'pay') { state.pay = e.target.dataset.m; render(); }
@@ -491,8 +984,95 @@ async function loadCampusMenu() {
   }
 }
 
+async function saveOrderToBackend(restaurantName, total) {
+  if (!authToken) {
+    throw new Error("Please log in again.");
+  }
+
+  if (
+    !restaurantName ||
+    !Number.isFinite(Number(total)) ||
+    Number(total) <= 0
+  ) {
+    throw new Error("Please check your order details.");
+  }
+
+  const response = await authenticatedFetch(
+    `${API_BASE}/api/v1/students/me/orders`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        restaurant_name: restaurantName,
+        total_inr: Number(total)
+      })
+    }
+  );
+
+  const result = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(
+      typeof result.detail === "string"
+        ? result.detail
+        : "Could not save your order."
+    );
+  }
+
+  // The order is saved even if the dashboard refresh later fails.
+  await loadStudentDashboard();
+
+  return result;
+}
+async function loadStudentDashboard() {
+  if (!authToken) return;
+
+  try {
+    const [profileResponse, ordersResponse] = await Promise.all([
+      authenticatedFetch(`${API_BASE}/api/v1/students/me`),
+      authenticatedFetch(`${API_BASE}/api/v1/students/me/orders`)
+    ]);
+
+    if (!profileResponse.ok || !ordersResponse.ok) {
+      throw new Error("Unable to load account information.");
+    }
+
+    const [profile, dashboard] = await Promise.all([
+      profileResponse.json(),
+      ordersResponse.json()
+    ]);
+
+    studentProfile = profile;
+    studentDashboard = dashboard;
+
+    currentStudent = profile.name || currentStudent;
+
+    sessionStorage.setItem(
+      "campus_copilot_name",
+      currentStudent
+    );
+
+    render();
+
+  } catch (error) {
+    console.error("Dashboard loading error:", error);
+
+    if (authToken) {
+      studentDashboard = null;
+      studentProfile = null;
+    }
+  }
+}
+
+
 render();
-loadCampusMenu();
+
+if (authToken) {
+  loadCampusMenu();
+  loadStudentDashboard();
+}
 </script>
 
 </body>
