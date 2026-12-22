@@ -17,7 +17,9 @@ from database import get_db
 
 AUTH_SECRET = os.getenv("AUTH_SECRET")
 if not AUTH_SECRET:
-    raise RuntimeError("AUTH_SECRET environment variable must be set")bearer = HTTPBearer(auto_error=False)
+    raise RuntimeError("AUTH_SECRET environment variable must be set")
+
+bearer = HTTPBearer(auto_error=False)
 
 
 def verify_password(password: str, stored: str) -> bool:
