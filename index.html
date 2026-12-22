@@ -784,8 +784,10 @@ async function authenticatedFetch(url, options = {}) {
     ...options,
     headers
   });
-  
 
+  console.log("API URL:", url);
+  console.log("Token exists:", !!authToken);
+  console.log("API status:", response.status);
 
   if (response.status === 401) {
     logoutToLogin("Your session has expired. Please log in again.");
@@ -794,7 +796,6 @@ async function authenticatedFetch(url, options = {}) {
 
   return response;
 }
-
 document.getElementById('phone').addEventListener('click', async e => {
   const el = e.target.closest('[data-a]'); if (!el) return;
   const a = el.dataset.a, d = +el.dataset.d, id = el.dataset.id, s = state.split;
@@ -803,6 +804,11 @@ document.getElementById('phone').addEventListener('click', async e => {
   render();
   return;
 }
+if (a === "logout") {
+  logoutToLogin("You have been logged out.");
+  return;
+}
+
 
 
   const setQty = (cart, id, d) => { cart[id] = Math.max(0, (cart[id] || 0) + d); if (!cart[id]) delete cart[id]; };
