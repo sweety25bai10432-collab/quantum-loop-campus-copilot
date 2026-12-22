@@ -900,16 +900,20 @@ if (a === "logout") {
   else if (a === 'pre-new') { state.pre.order = null; state.pre.cart = {}; }
   else if (a === 'rush-q') setQty(state.rush.cart, id, d);
   else if (a === 'rpoint') state.rush.point = +el.dataset.i;
-  else if (a === 'place-rush') {
+  
+else if (a === 'place-rush') {
     if (orderSaving) return;
 
-  if (!menuReady) {
-  toast("The campus menu is not ready. Please try again.");
-  return;
-}
+    const r = state.rush;
+    const total = sumCart(r.cart, swiggy.rush);
 
-orderSaving = true;
-render();
+    if (!total) {
+        toast("Please add an item to your Exam Rush cart.");
+        return;
+    }
+
+    orderSaving = true;
+    render();
 
     try {
         await saveOrderToBackend("Campus Exam Rush", total);
@@ -932,6 +936,7 @@ render();
         render();
     }
 }
+
   else if (a === 'rush-new') { state.rush.order = null; state.rush.cart = {}; }
   render();
 });
@@ -970,6 +975,7 @@ async function loadCampusMenu() {
     swiggy.canteen = swiggy.menu.filter(
       item => item.vendor === "AB1 Block Canteen"
     );
+    menuReady = true;
 
     // Reset carts to use backend menu IDs
     state.split.carts = {
