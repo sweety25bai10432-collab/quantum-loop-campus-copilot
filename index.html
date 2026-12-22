@@ -447,7 +447,7 @@ document.getElementById('phone').addEventListener('change', e => {
 async function loadCampusMenu() {
   try {
     const response = await fetch(
-      "http://172.25.180.212:8000/api/v1/hub/menu"
+      "https://quantum-loop-campus-copilot.onrender.com/api/v1/hub/menu"
     );
 
     if (!response.ok) {
