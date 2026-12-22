@@ -249,6 +249,26 @@ const swiggy = {
     { id: 'fa', name: 'First-aid kit', price: 149, sub: 'Bandages, antiseptic, pain-relief gel' },
     { id: 'bt', name: 'Calculator batteries', price: 35, sub: 'Pack of 2' }
   ],
+  deals: [
+  {
+    id: 'd1',
+    name: 'Campus Snack Combo',
+    description: 'Veg sandwich + Masala chai',
+    price: 70
+  },
+  {
+    id: 'd2',
+    name: 'Exam Fuel Combo',
+    description: 'Veg puff + Cold coffee',
+    price: 95
+  },
+  {
+    id: 'd3',
+    name: 'Friends Combo',
+    description: '2 Samosas + 2 Masala chai',
+    price: 90
+  }
+],
   slots: ['11:50 to 12:10, short break', '13:00 to 14:00, lunch', '15:40 to 15:55, short break'],
   points: ['Academic Block 1, front desk', 'Academic Block 2, front desk', 'Library entrance'],
   rushPoints: ['Hostel gate', 'Academic Block 1, front', 'Academic Block 2, front']
@@ -310,6 +330,10 @@ function fresh() {
       carts: { riya: { pr: 1 }, aman: { bg: 1 }, kavya: { dc: 1 }, dev: { fr: 1 } } },
     pre: { cart: { pf: 1, ch: 1 }, slot: 0, point: 0, order: null },
     rush: { cart: {}, point: 0, order: null },
+    deals: {
+  cart: {},
+  promoApplied: false
+},
     bulk: { size: 15, head: 150 }
   };
 }
@@ -411,6 +435,51 @@ const budget = Number(studentProfile?.monthly_budget_inr ?? 0);
         <b>Campus deals</b>
         <span>Student offers near VIT Bhopal</span>
       </button>
+    </div>
+  `;
+}
+
+function dealsScreen() {
+  const d = state.deals;
+  const subtotal = sumCart(d.cart, swiggy.deals);
+  const discount = d.promoApplied && subtotal >= 100
+    ? Math.min(30, subtotal * 0.20)
+    : 0;
+  const total = subtotal - discount;
+
+  return `
+    <div>
+      <p class="eyebrow">Student exclusive offers</p>
+      <h1>Campus Deals</h1>
+      <p class="muted">Demo offers for VIT Bhopal students.</p>
+    </div>
+
+    <div class="card focus">
+      <span class="pill accent">CAMPUS30</span>
+      <h2>Get 20% off</h2>
+      <p class="muted">Maximum discount ₹30 on orders above ₹100.</p>
+      <button class="btn alt" data-a="apply-deal"
+        ${subtotal < 100 || d.promoApplied ? 'disabled' : ''}>
+        ${d.promoApplied ? 'Offer applied' : 'Apply CAMPUS30'}
+      </button>
+    </div>
+
+    <div class="card">
+      <h2>Student combos</h2>
+      ${swiggy.deals.map(it =>
+        qtyRow(it, d.cart[it.id], 'deals', it.description)
+      ).join('')}
+    </div>
+
+    <div class="card">
+      <div class="row"><span>Subtotal</span><b>${fmt(subtotal)}</b></div>
+      <div class="row"><span>Discount</span><b>${fmt(discount)}</b></div>
+      <div class="row"><b>Total</b><b class="num">${fmt(total)}</b></div>
+      <button class="btn" data-a="place-deal"
+        ${total <= 0 || orderSaving ? 'disabled' : ''}>
+        Place demo order
+      </button>
+      <button class="btn alt" data-a="go-home">Back to Home</button>
     </div>
   `;
 }
@@ -522,7 +591,7 @@ const STEPS = [
   ['Pre-order between classes', 'pre'], ['Repay on the 1st', 'credit']
 ];
 const TABS = [['home', 'Home', 'home'], ['credit', 'Credit', 'credit'], ['split', 'Split Bite', 'users'], ['pre', 'Pre-order', 'clock'], ['rush', 'Exam Rush', 'bolt']];
-const SCREENS = { home, credit: creditScreen, split, pre, rush };
+const SCREENS = { home, credit: creditScreen, split, pre, rush, deals: dealsScreen };
 
 function renderAuth() {
   const isRegister = authMode === "register";
@@ -816,7 +885,56 @@ if (a === "logout") {
   if (a === 'go') { state.tab = el.dataset.t; if (tabToStep[state.tab]) state.step = (state.tab === 'credit' && state.step === 5) ? 5 : tabToStep[state.tab]; }
   else if (a === 'step') { state.step = Math.min(5, Math.max(1, state.step + d)); state.tab = STEPS[state.step - 1][1]; }
   else if (a === 'reset') { state = fresh(); }
-  else if (a === 'deals') { return toast('Campus deals are demo offers in this prototype.'); }
+  else if (a === 'deals') {
+  state.tab = 'deals';
+}
+else if (a === 'apply-deal') {
+  const subtotal = sumCart(state.deals.cart, swiggy.deals);
+
+  if (subtotal < 100) {
+    toast('Add items worth at least ₹100.');
+    return;
+  }
+
+  state.deals.promoApplied = true;
+  toast('CAMPUS30 applied successfully!');
+}
+else if (a === 'go-home') {
+  state.tab = 'home';
+}
+else if (a === 'place-deal') {
+  if (orderSaving) return;
+
+  const subtotal = sumCart(state.deals.cart, swiggy.deals);
+
+  const discount = state.deals.promoApplied && subtotal >= 100
+    ? Math.min(30, subtotal * 0.20)
+    : 0;
+
+  const total = subtotal - discount;
+
+  if (total <= 0) {
+    toast('Please add items to your cart.');
+    return;
+  }
+
+  orderSaving = true;
+  render();
+
+  try {
+    await saveOrderToBackend('Campus Deals - Demo', total);
+    charge(state.pay, total);
+
+    state.deals.cart = {};
+    state.deals.promoApplied = false;
+    toast('Campus Deals demo order placed!');
+  } catch (error) {
+    state.toast = error.message || 'Unable to place order.';
+  } finally {
+    orderSaving = false;
+    render();
+  }
+}
   else if (a === 'bulk-size') state.bulk.size = +el.dataset.n;
   else if (a === 'bulk-head') state.bulk.head = Math.max(50, state.bulk.head + d);
   else if (a === 'bulk-go') return toast('Bulk order draft saved for ' + state.bulk.size + ' people.');
