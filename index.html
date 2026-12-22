@@ -339,10 +339,9 @@ function home() {
 
   const studentName = currentStudent || "Student";
 
-  const spent = studentDashboard?.monthly_spent_inr;
-  const orders = studentDashboard?.monthly_order_count;
-  const budget = studentProfile?.monthly_budget_inr;
-
+ const spent = Number(studentDashboard?.monthly_spent_inr ?? 0);
+const orders = Number(studentDashboard?.monthly_order_count ?? 0);
+const budget = Number(studentProfile?.monthly_budget_inr ?? 0);
   return `
     <div class="card">
       <div class="row">
@@ -753,16 +752,6 @@ async function submitAuth(form) {
     }
   }
 }
-document.getElementById('phone').addEventListener('click', async e => {
-  const el = e.target.closest('[data-a]'); if (!el) return;
-  const a = el.dataset.a, d = +el.dataset.d, id = el.dataset.id, s = state.split;
-  if (a === "auth-switch") {
-  authMode = authMode === "login" ? "register" : "login";
-  render();
-  return;
-}
-
-
 function logoutToLogin(message = "") {
   sessionStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem("campus_copilot_name");
@@ -795,6 +784,8 @@ async function authenticatedFetch(url, options = {}) {
     ...options,
     headers
   });
+  
+
 
   if (response.status === 401) {
     logoutToLogin("Your session has expired. Please log in again.");
@@ -803,6 +794,17 @@ async function authenticatedFetch(url, options = {}) {
 
   return response;
 }
+
+document.getElementById('phone').addEventListener('click', async e => {
+  const el = e.target.closest('[data-a]'); if (!el) return;
+  const a = el.dataset.a, d = +el.dataset.d, id = el.dataset.id, s = state.split;
+  if (a === "auth-switch") {
+  authMode = authMode === "login" ? "register" : "login";
+  render();
+  return;
+}
+
+
   const setQty = (cart, id, d) => { cart[id] = Math.max(0, (cart[id] || 0) + d); if (!cart[id]) delete cart[id]; };
   if (a === 'pay') return;
   if (a === 'go') { state.tab = el.dataset.t; if (tabToStep[state.tab]) state.step = (state.tab === 'credit' && state.step === 5) ? 5 : tabToStep[state.tab]; }
@@ -1026,7 +1028,9 @@ async function saveOrderToBackend(restaurantName, total) {
 
   return result;
 }
+
 async function loadStudentDashboard() {
+
   if (!authToken) return;
 
   try {
@@ -1034,6 +1038,10 @@ async function loadStudentDashboard() {
       authenticatedFetch(`${API_BASE}/api/v1/students/me`),
       authenticatedFetch(`${API_BASE}/api/v1/students/me/orders`)
     ]);
+    
+
+    console.log("Profile status:", profileResponse.status);
+    console.log("Orders status:", ordersResponse.status);
 
     if (!profileResponse.ok || !ordersResponse.ok) {
       throw new Error("Unable to load account information.");
@@ -1044,27 +1052,30 @@ async function loadStudentDashboard() {
       ordersResponse.json()
     ]);
 
+
     studentProfile = profile;
     studentDashboard = dashboard;
-
+    
     currentStudent = profile.name || currentStudent;
 
     sessionStorage.setItem(
       "campus_copilot_name",
       currentStudent
     );
+state.tab = "home";
+render();
 
-    render();
 
   } catch (error) {
     console.error("Dashboard loading error:", error);
-
+    alert("Dashboard error: " + error.message);
     if (authToken) {
       studentDashboard = null;
       studentProfile = null;
     }
   }
 }
+
 
 
 render();
